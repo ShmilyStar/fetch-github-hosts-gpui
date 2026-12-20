@@ -1,0 +1,96 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows-x64
+            target: x86_64-pc-windows-msvc
+            archive: fetch-github-hosts-gpui-windows-x64.zip
+          - os: macos-latest
+            name: macos-arm64
+            target: aarch64-apple-darwin
+            archive: fetch-github-hosts-gpui-macos-arm64.zip
+          - os: ubuntu-22.04
+            name: linux-x64
+            target: x86_64-unknown-linux-gnu
+            archive: fetch-github-hosts-gpui-linux-x64.zip
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential pkg-config \
+            libxkbcommon-dev libxkbcommon-x11-dev \
+            libwayland-dev libx11-dev libx11-xcb-dev \
+            libxcb1-dev libxcb-render0-dev libxcb-shape0-dev \
+            libxcb-xfixes0-dev libxcb-xkb-dev libxcb-randr0-dev \
+            libfontconfig1-dev libfreetype6-dev \
+            libasound2-dev libvulkan-dev libegl1-mesa-dev libgl1-mesa-dev \
+            zip
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Cargo build
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Package
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd target/${{ matrix.target }}/release
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            cp fetch-github-hosts-gpui.exe "$GITHUB_WORKSPACE/fetch-github-hosts-gpui.exe"
+            cd "$GITHUB_WORKSPACE"
+            7z a -tzip "${{ matrix.archive }}" fetch-github-hosts-gpui.exe
+          else
+            cp fetch-github-hosts-gpui "$GITHUB_WORKSPACE/fetch-github-hosts-gpui"
+            cd "$GITHUB_WORKSPACE"
+            chmod +x fetch-github-hosts-gpui
+            zip "${{ matrix.archive }}" fetch-github-hosts-gpui
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.archive }}
+          path: ${{ matrix.archive }}
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip
+          generate_release_notes: true
