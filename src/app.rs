@@ -1048,6 +1048,13 @@ impl FetchApp {
         };
 
         let update_info = self.update_info.clone();
+        let update_status = update_info.map(|info| {
+            if info.has_update {
+                format!("{}: v{}", self.t("about.updateTip"), info.version)
+            } else {
+                self.t("about.currentNewest")
+            }
+        });
 
         let card = div()
             .flex()
@@ -1078,12 +1085,12 @@ impl FetchApp {
                                 this.check_update(cx);
                             })),
                     )
-                    .when(update_info.is_some(), |this| {
+                    .when(update_status.is_some(), |this| {
                         this.child(
                             div()
                                 .text_sm()
                                 .text_color(muted)
-                                .child(self.t("about.currentNewest")),
+                                .child(update_status.clone().unwrap_or_default()),
                         )
                     }),
             );
@@ -1113,9 +1120,7 @@ impl Render for FetchApp {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let bg = cx.theme().background;
         let fg = cx.theme().foreground;
-        let border = cx.theme().border;
         let primary = cx.theme().primary;
-        let danger = cx.theme().danger;
 
         let content = match self.tab {
             Tab::Client => self.render_client(cx),
@@ -1147,19 +1152,6 @@ impl Render for FetchApp {
             .child(div().h(px(8.)))
             .child(content)
             .children(toast)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .px_5()
-                    .py_2()
-                    .border_t_1()
-                    .border_color(border)
-                    .text_xs()
-                    .text_color(danger)
-                    .child("The hosts sync needs administrator/root privileges"),
-            )
     }
 }
 
