@@ -300,12 +300,20 @@ pub fn open_hosts_file() -> Result<(), String> {
 
     #[cfg(target_os = "windows")]
     {
-        // explorer.exe hands the file to its default editor and spawns no console.
+        // Notepad is deterministic for a file without extension; explorer (the
+        // shell default handler) is kept as a fallback. Neither shows a console.
+        if std::process::Command::new("notepad.exe")
+            .arg(&path)
+            .spawn()
+            .is_ok()
+        {
+            return Ok(());
+        }
         std::process::Command::new("explorer.exe")
             .arg(&path)
             .spawn()
-            .map_err(|e| format!("Failed to open hosts file: {}", e))?;
-        Ok(())
+            .map(|_| ())
+            .map_err(|e| format!("Failed to open hosts file: {}", e))
     }
 
     #[cfg(target_os = "macos")]
