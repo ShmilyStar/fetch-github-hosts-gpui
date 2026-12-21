@@ -19,7 +19,9 @@ It keeps the original feature set while replacing the whole frontend/backend spl
 
 ### Platform notes
 
-- Writing the system `hosts` file needs elevation. On Windows the app falls back to a UAC prompt via PowerShell; on Linux it uses `pkexec`; on macOS it uses `osascript` + a temporary sudoers entry.
+- Writing the system `hosts` file needs elevation. On Windows the app asks for elevation through a hidden `cmd.exe` (`ShellExecuteExW` + `SW_HIDE`); no PowerShell or console window is shown — only the UAC prompt itself, which Windows never lets an app suppress. When the app already runs as administrator, elevation is skipped entirely and nothing is shown. On Linux it uses `pkexec`; on macOS it uses `osascript` + a temporary sudoers entry (graphical auth dialogs only).
+- Release builds use the Windows GUI subsystem, so the GUI has no console window; CLI mode attaches to the parent console when launched from a terminal.
+- All helper child processes (`ipconfig /flushdns`, the elevated copy) are created with hidden windows.
 - Hosts file decoding handles UTF-8, UTF-8 BOM and GB18030 (common on Chinese Windows).
 
 ## Build

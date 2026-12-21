@@ -2,6 +2,92 @@ use std::fs;
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+#[cfg(target_os = "windows")]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// Build a Command whose child process gets no console window.
+#[cfg(target_os = "windows")]
+fn hidden_command(program: &str) -> std::process::Command {
+    use std::os::windows::process::CommandExt;
+    let mut command = std::process::Command::new(program);
+    command.creation_flags(CREATE_NO_WINDOW);
+    command
+}
+
+/// Copy `src` over `dst` with an elevated, hidden `cmd.exe` child (Windows).
+///
+/// ShellExecuteExW with the `runas` verb triggers the UAC prompt (the only
+/// visible surface, which Windows does not allow suppressing) and launches
+/// `cmd /c copy` with `SW_HIDE`, so no PowerShell or console window appears.
+#[cfg(target_os = "windows")]
+fn elevated_copy_file(src: &str, dst: &str) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Foundation::{CloseHandle, GetLastError};
+    use windows_sys::Win32::System::Threading::{
+        GetExitCodeProcess, WaitForSingleObject, INFINITE,
+    };
+    use windows_sys::Win32::UI::Shell::{
+        ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
+    };
+
+    fn wide(value: &str) -> Vec<u16> {
+        std::ffi::OsStr::new(value)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect()
+    }
+
+    let verb = wide("runas");
+    let file = wide("cmd.exe");
+    let params = wide(&format!("/c copy /y \"{}\" \"{}\"", src, dst));
+
+    let mut info: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
+    info.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
+    info.fMask = SEE_MASK_NOCLOSEPROCESS;
+    info.lpVerb = verb.as_ptr();
+    info.lpFile = file.as_ptr();
+    info.lpParameters = params.as_ptr();
+    info.nShow = 0; // SW_HIDE
+
+    let launched = unsafe { ShellExecuteExW(&mut info) };
+    if launched == 0 {
+        let code = unsafe { GetLastError() };
+        if code == 1223 {
+            // ERROR_CANCELLED: the user dismissed the UAC prompt.
+            return Err("USER_CANCELLED".to_string());
+        }
+        return Err(format!(
+            "Failed to request elevation (Win32 error {})",
+            code
+        ));
+    }
+
+    if info.hProcess.is_null() {
+        return Err("Failed to start elevated copy process".to_string());
+    }
+
+    let handle = info.hProcess;
+    let wait = unsafe { WaitForSingleObject(handle, INFINITE) };
+    let mut exit_code: u32 = 1;
+    let got_code = unsafe { GetExitCodeProcess(handle, &mut exit_code) };
+    unsafe { CloseHandle(handle) };
+
+    if wait != 0 {
+        return Err(format!(
+            "Failed waiting for elevated copy (wait={})",
+            wait
+        ));
+    }
+    if got_code == 0 || exit_code != 0 {
+        return Err(format!(
+            "Failed to write hosts (elevated exit code {})",
+            exit_code
+        ));
+    }
+
+    Ok(())
+}
+
 /// Track whether we've already granted elevated privileges this session
 static PRIVILEGES_GRANTED: AtomicBool = AtomicBool::new(false);
 
@@ -201,23 +287,10 @@ fn write_hosts_elevated(content: &str, hosts_path: &str) -> Result<(), String> {
 
     #[cfg(target_os = "windows")]
     {
-        let output = std::process::Command::new("powershell")
-            .arg("-Command")
-            .arg(format!(
-                "Start-Process powershell -Verb RunAs -ArgumentList '-Command','Copy-Item -Path \"{}\" -Destination \"{}\" -Force' -Wait",
-                temp_path_str, hosts_path
-            ))
-            .output()
-            .map_err(|e| format!("Failed to run elevated command: {}", e))?;
-
+        // Hidden `cmd /c copy` under UAC; no PowerShell window is created.
+        let result = elevated_copy_file(&temp_path_str, hosts_path);
         let _ = fs::remove_file(&temp_path);
-
-        if output.status.success() {
-            Ok(())
-        } else {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            Err(format!("Failed to write hosts (elevated): {}", stderr))
-        }
+        result
     }
 }
 
@@ -314,7 +387,7 @@ pub fn flush_dns_cache() -> Result<String, String> {
 
     #[cfg(target_os = "windows")]
     {
-        let output = std::process::Command::new("ipconfig")
+        let output = hidden_command("ipconfig")
             .arg("/flushdns")
             .output()
             .map_err(|e| format!("Failed to flush DNS: {}", e))?;
