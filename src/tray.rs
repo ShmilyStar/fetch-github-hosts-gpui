@@ -53,7 +53,7 @@ fn main_hwnd() -> HWND {
 /// Remember the HWND of the GPUI main window so the tray can hide/show it.
 pub fn set_main_window(window: &Window) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    if let Ok(handle) = window.window_handle() {
+    if let Ok(handle) = HasWindowHandle::window_handle(window) {
         if let RawWindowHandle::Win32(win32) = handle.as_raw() {
             MAIN_HWND.store(win32.hwnd.get(), Ordering::SeqCst);
         }
