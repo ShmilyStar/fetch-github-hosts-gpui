@@ -92,6 +92,7 @@
     "close": "閉じる"
   },
   "colorMode": {
+    "title": "カラーモード",
     "system": "システムに従う",
     "light": "ライトモード",
     "dark": "ダークモード"

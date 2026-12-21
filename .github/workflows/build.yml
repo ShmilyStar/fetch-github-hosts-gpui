@@ -63,17 +63,42 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cd target/${{ matrix.target }}/release
-          if [ "${{ runner.os }}" = "Windows" ]; then
-            cp fetch-github-hosts-gpui.exe "$GITHUB_WORKSPACE/fetch-github-hosts-gpui.exe"
-            cd "$GITHUB_WORKSPACE"
-            7z a -tzip "${{ matrix.archive }}" fetch-github-hosts-gpui.exe
+          VER=$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)"/\1/')
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            APP="Fetch Github Hosts.app"
+            rm -rf "$APP"
+            mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+            cp "target/${{ matrix.target }}/release/fetch-github-hosts-gpui" "$APP/Contents/MacOS/fetch-github-hosts-gpui"
+            cp assets/icon.icns "$APP/Contents/Resources/icon.icns"
+            cat > "$APP/Contents/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>Fetch Github Hosts</string>
+            <key>CFBundleDisplayName</key><string>Fetch Github Hosts</string>
+            <key>CFBundleIdentifier</key><string>top.gitcdn.fetch-github-hosts</string>
+            <key>CFBundleVersion</key><string>$VER</string>
+            <key>CFBundleShortVersionString</key><string>$VER</string>
+            <key>CFBundleExecutable</key><string>fetch-github-hosts-gpui</string>
+            <key>CFBundleIconFile</key><string>icon.icns</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>NSHighResolutionCapable</key><true/>
+            <key>LSMinimumSystemVersion</key><string>10.15</string>
+          </dict>
+          </plist>
+          PLIST
+            codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
+            zip -qry "${{ matrix.archive }}" "$APP"
+          elif [ "${{ runner.os }}" = "Windows" ]; then
+            cp "target/${{ matrix.target }}/release/fetch-github-hosts-gpui.exe" fetch-github-hosts-gpui.exe
+            7z a -tzip "${{ matrix.archive }}" fetch-github-hosts-gpui.exe >/dev/null
           else
-            cp fetch-github-hosts-gpui "$GITHUB_WORKSPACE/fetch-github-hosts-gpui"
-            cd "$GITHUB_WORKSPACE"
+            cp "target/${{ matrix.target }}/release/fetch-github-hosts-gpui" fetch-github-hosts-gpui
             chmod +x fetch-github-hosts-gpui
-            zip "${{ matrix.archive }}" fetch-github-hosts-gpui
+            zip -q "${{ matrix.archive }}" fetch-github-hosts-gpui
           fi
+          ls -la "${{ matrix.archive }}"
 
       - uses: actions/upload-artifact@v4
         with:

@@ -92,6 +92,7 @@
     "close": "Close"
   },
   "colorMode": {
+    "title": "Color mode",
     "system": "System",
     "light": "Light",
     "dark": "Dark"

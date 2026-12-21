@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 pub struct AppConfig {
     #[serde(default = "default_lang")]
     pub lang: String,
+    #[serde(default = "default_color_mode")]
+    pub color_mode: String,
     #[serde(default)]
     pub client: ClientConfig,
     #[serde(default)]
@@ -38,6 +40,7 @@ impl Default for AppConfig {
     fn default() -> Self {
         Self {
             lang: default_lang(),
+            color_mode: default_color_mode(),
             client: ClientConfig::default(),
             server: ServerConfig::default(),
         }
@@ -68,6 +71,10 @@ impl Default for ServerConfig {
 
 fn default_lang() -> String {
     crate::i18n::detect_system_lang().to_string()
+}
+
+fn default_color_mode() -> String {
+    "system".to_string()
 }
 
 fn default_interval() -> u32 {

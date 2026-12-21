@@ -11,6 +11,7 @@ mod hosts;
 mod i18n;
 mod models;
 mod services;
+mod theme;
 
 use clap::Parser;
 

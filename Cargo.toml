@@ -20,6 +20,7 @@ arboard = "3"
 encoding_rs = "0.8"
 sys-locale = "0.3"
 async-channel = "2"
+image = { version = "0.25.1", default-features = false, features = ["png"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-sys = { version = "0.61", features = [
@@ -29,6 +30,9 @@ windows-sys = { version = "0.61", features = [
   "Win32_System_Threading",
   "Win32_UI_Shell",
 ] }
+
+[target.'cfg(target_os = "windows")'.build-dependencies]
+winresource = "0.1"
 
 [profile.release]
 opt-level = 3
