@@ -30,7 +30,9 @@
     "fetchStop": "hostsの取得を停止しました",
     "remoteUrlLog": "リモートhosts取得リンク: {url}",
     "fetchGetError": "最新のhostsの取得に失敗しました",
-    "fetchReadError": "最新のhostsの読み取りに失敗しました"
+    "fetchReadError": "最新のhostsの読み取りに失敗しました",
+    "openHosts": "hosts を開く",
+    "openHostsFail": "hosts を開けませんでした"
   },
   "server": {
     "interval": "取得間隔（分）",
@@ -90,6 +92,16 @@
     "maximize": "最大化",
     "restore": "元に戻す",
     "close": "閉じる"
+  },
+  "tray": {
+    "show": "ウィンドウを表示",
+    "startClient": "クライアント起動",
+    "stopClient": "クライアント停止",
+    "startServer": "サーバー起動",
+    "stopServer": "サーバー停止",
+    "flushDns": "DNS をフラッシュ",
+    "cleanHosts": "Hosts をクリア",
+    "quit": "終了"
   },
   "colorMode": {
     "title": "カラーモード",

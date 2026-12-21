@@ -17,7 +17,7 @@ use crate::config;
 use crate::hosts;
 use crate::i18n;
 use crate::models::{AppConfig, UpdateInfo};
-use crate::services::{self, UiEvent};
+use crate::services::{self, TrayAction, UiEvent};
 use crate::theme;
 
 const GITHUB520_URL: &str = "https://raw.hellogithub.com/hosts";
@@ -99,6 +99,7 @@ pub struct FetchApp {
     update_info: Option<UpdateInfo>,
     toast: Option<Toast>,
     toast_version: u64,
+    tray_tip_shown: bool,
 
     tx: async_channel::Sender<UiEvent>,
     _rx_task: Task<()>,
@@ -211,10 +212,33 @@ impl FetchApp {
             update_info: None,
             toast: None,
             toast_version: 0,
+            tray_tip_shown: false,
             tx,
             _rx_task: rx_task,
             rt,
         };
+
+        #[cfg(target_os = "windows")]
+        {
+            crate::tray::set_main_window(window);
+            crate::tray::start(app.tx.clone());
+        }
+
+        window.on_window_should_close(cx, |window, _cx| {
+            if !config::load_config().close_to_tray {
+                return true;
+            }
+            #[cfg(target_os = "windows")]
+            {
+                let _ = window;
+                crate::tray::hide_main_window();
+            }
+            #[cfg(not(target_os = "windows"))]
+            {
+                window.minimize_window();
+            }
+            false
+        });
 
         if app.config.client.auto_fetch {
             app.start_client(cx);
@@ -343,6 +367,18 @@ impl FetchApp {
                 Err(e) => {
                     let message = format!("{}: {}", self.t("about.updateCheckFail"), e);
                     self.set_toast(message, "error", cx);
+                }
+            },
+            UiEvent::Tray(action) => match action {
+                TrayAction::StartClient => self.start_client(cx),
+                TrayAction::StopClient => self.stop_client(cx),
+                TrayAction::StartServer => self.start_server(cx),
+                TrayAction::StopServer => self.stop_server(cx),
+                TrayAction::FlushDns => self.flush_dns(cx),
+                TrayAction::CleanHosts => self.clear_hosts(cx),
+                TrayAction::Quit => {
+                    shutdown_tray();
+                    cx.quit();
                 }
             },
         }
@@ -609,14 +645,45 @@ impl FetchApp {
                     s.bg(hover_bg).text_color(fg)
                 }
             })
-            .on_click(cx.listener(move |_this, _: &ClickEvent, window, _cx| {
+            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                 match id {
                     "win_min" => window.minimize_window(),
                     "win_max" => window.zoom_window(),
-                    _ => window.remove_window(),
+                    _ => this.close_window(window, cx),
                 }
             }))
             .child(Icon::new(icon).with_size(px(14.)))
+    }
+
+    /// Close button / window close: hide to tray when enabled, quit otherwise.
+    fn close_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.config.close_to_tray {
+            window.remove_window();
+            return;
+        }
+
+        #[cfg(target_os = "windows")]
+        {
+            let _ = window;
+            if !self.tray_tip_shown {
+                self.tray_tip_shown = true;
+                let message = self.t("window.closedToTray");
+                self.set_toast(message, "info", cx);
+                cx.spawn(async move |_this, cx| {
+                    cx.background_executor()
+                        .timer(Duration::from_millis(600))
+                        .await;
+                    crate::tray::hide_main_window();
+                })
+                .detach();
+            } else {
+                crate::tray::hide_main_window();
+            }
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            window.minimize_window();
+        }
     }
 
     fn render_title_bar(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -1119,6 +1186,18 @@ impl FetchApp {
                     })),
             )
             .child(
+                Button::new("client_open_hosts")
+                    .custom(soft_variant(cx, fg))
+                    .icon(IconName::FolderOpen)
+                    .label(self.t("client.openHosts"))
+                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                        if let Err(e) = hosts::open_hosts_file() {
+                            let message = format!("{}: {}", this.t("client.openHostsFail"), e);
+                            this.set_toast(message, "error", cx);
+                        }
+                    })),
+            )
+            .child(
                 Button::new("client_flush_dns")
                     .custom(soft_variant(cx, fg))
                     .icon(IconName::RefreshCw)
@@ -1448,7 +1527,10 @@ impl FetchApp {
                     .outline()
                     .icon(IconName::LogOut)
                     .label(self.t("about.quitApp"))
-                    .on_click(|_event, _window, cx| cx.quit()),
+                    .on_click(|_event, _window, cx| {
+                        shutdown_tray();
+                        cx.quit();
+                    }),
             );
 
         let content = div()
@@ -1468,8 +1550,8 @@ impl FetchApp {
             .child(
                 div()
                     .flex()
-                    .items_center()
-                    .gap_4()
+                    .flex_col()
+                    .gap_3()
                     .w(px(448.))
                     .p_4()
                     .rounded_lg()
@@ -1478,21 +1560,56 @@ impl FetchApp {
                     .bg(card_bg)
                     .child(
                         div()
-                            .flex_1()
-                            .text_sm()
-                            .text_color(fg)
-                            .opacity(0.7)
-                            .child(self.t("colorMode.title")),
+                            .flex()
+                            .items_center()
+                            .gap_4()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .text_sm()
+                                    .text_color(fg)
+                                    .opacity(0.7)
+                                    .child(self.t("window.closeToTray")),
+                            )
+                            .child(
+                                Switch::new("close_to_tray")
+                                    .checked(self.config.close_to_tray)
+                                    .on_click(cx.listener(
+                                        |this, checked: &bool, _window, cx| {
+                                            this.config.close_to_tray = *checked;
+                                            this.persist();
+                                            let message = this.t("window.closeToTrayChanged");
+                                            this.set_toast(message, "info", cx);
+                                        },
+                                    )),
+                            ),
                     )
                     .child(
-                        Button::new("about_color_mode")
-                            .outline()
-                            .label(color_mode_label(&self.lang, &self.config.color_mode))
-                            .on_click(cx.listener(
-                                |this, _: &ClickEvent, _window, cx| {
-                                    this.cycle_color_mode(cx);
-                                },
-                            )),
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_4()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .text_sm()
+                                    .text_color(fg)
+                                    .opacity(0.7)
+                                    .child(self.t("colorMode.title")),
+                            )
+                            .child(
+                                Button::new("about_color_mode")
+                                    .outline()
+                                    .label(color_mode_label(
+                                        &self.lang,
+                                        &self.config.color_mode,
+                                    ))
+                                    .on_click(cx.listener(
+                                        |this, _: &ClickEvent, _window, cx| {
+                                            this.cycle_color_mode(cx);
+                                        },
+                                    )),
+                            ),
                     ),
             )
             .child(actions);
@@ -1689,6 +1806,11 @@ impl Render for FetchApp {
     }
 }
 
+fn shutdown_tray() {
+    #[cfg(target_os = "windows")]
+    crate::tray::shutdown();
+}
+
 fn load_persisted_logs(source: &str) -> Vec<LogEntry> {
     config::load_logs(source)
         .into_iter()
@@ -1717,6 +1839,7 @@ pub fn run() {
 
             cx.on_window_closed(|cx, _| {
                 if cx.windows().is_empty() {
+                    shutdown_tray();
                     cx.quit();
                 }
             })

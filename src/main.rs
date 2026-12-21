@@ -12,6 +12,8 @@ mod i18n;
 mod models;
 mod services;
 mod theme;
+#[cfg(target_os = "windows")]
+mod tray;
 
 use clap::Parser;
 

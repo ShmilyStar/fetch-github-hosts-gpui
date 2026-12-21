@@ -11,6 +11,18 @@ use crate::dns;
 use crate::hosts;
 use crate::models::{LogPayload, UpdateInfo};
 
+/// Actions requested from the Windows tray context menu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrayAction {
+    StartClient,
+    StopClient,
+    StartServer,
+    StopServer,
+    FlushDns,
+    CleanHosts,
+    Quit,
+}
+
 /// Events sent from background tokio tasks to the GPUI foreground task.
 pub enum UiEvent {
     Log {
@@ -23,6 +35,7 @@ pub enum UiEvent {
     ServerStarted(Result<u16, String>),
     ServerStopped,
     UpdateChecked(Result<UpdateInfo, String>),
+    Tray(TrayAction),
 }
 
 pub fn log_payload(

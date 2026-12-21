@@ -294,6 +294,39 @@ fn write_hosts_elevated(content: &str, hosts_path: &str) -> Result<(), String> {
     }
 }
 
+/// Open the system hosts file with the OS default handler.
+pub fn open_hosts_file() -> Result<(), String> {
+    let path = hosts_path();
+
+    #[cfg(target_os = "windows")]
+    {
+        // explorer.exe hands the file to its default editor and spawns no console.
+        std::process::Command::new("explorer.exe")
+            .arg(&path)
+            .spawn()
+            .map_err(|e| format!("Failed to open hosts file: {}", e))?;
+        Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(&path)
+            .spawn()
+            .map_err(|e| format!("Failed to open hosts file: {}", e))?;
+        Ok(())
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(&path)
+            .spawn()
+            .map_err(|e| format!("Failed to open hosts file: {}", e))?;
+        Ok(())
+    }
+}
+
 /// Clean fetch-github-hosts entries from hosts file and write back
 pub fn flush_clean_hosts() -> Result<(), String> {
     let clean = get_clean_hosts()?;

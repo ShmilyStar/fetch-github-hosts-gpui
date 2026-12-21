@@ -30,7 +30,9 @@
     "fetchStop": "停止获取hosts",
     "remoteUrlLog": "远程hosts获取链接: {url}",
     "fetchGetError": "获取最新的hosts失败",
-    "fetchReadError": "读取最新的hosts失败"
+    "fetchReadError": "读取最新的hosts失败",
+    "openHosts": "打开 hosts",
+    "openHostsFail": "打开 hosts 失败"
   },
   "server": {
     "interval": "获取间隔（分钟）",
@@ -90,6 +92,16 @@
     "maximize": "最大化",
     "restore": "还原",
     "close": "关闭"
+  },
+  "tray": {
+    "show": "显示主窗口",
+    "startClient": "启动客户端",
+    "stopClient": "停止客户端",
+    "startServer": "启动服务端",
+    "stopServer": "停止服务端",
+    "flushDns": "刷新 DNS",
+    "cleanHosts": "清空 Hosts",
+    "quit": "退出"
   },
   "colorMode": {
     "title": "颜色模式",

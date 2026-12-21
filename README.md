@@ -6,7 +6,7 @@ It keeps the original feature set while replacing the whole frontend/backend spl
 
 ## Features
 
-- **Client mode**: fetch a hosts file from a remote source and merge it into the system `hosts` file, periodically (interval in minutes, manual start/stop, clear hosts, flush DNS).
+- **Client mode**: fetch a hosts file from a remote source and merge it into the system `hosts` file, periodically (interval in minutes, manual start/stop, clear hosts, open hosts, flush DNS).
   - Official sources: `FetchGithubHosts` (`https://hosts.gitcdn.top/hosts.txt`) and `Github520` (`https://raw.hellogithub.com/hosts`)
   - Custom remote URL
   - Auto-fetch on startup
@@ -14,6 +14,8 @@ It keeps the original feature set while replacing the whole frontend/backend spl
   - Periodic refresh, custom HTML template, export default template
 - **Logs**: per-mode logs shown in-app and persisted to `~/.fetch-github-hosts/logs/{client,server}.log`
 - **i18n**: 简体中文 / English / 日本語
+- **System tray (Windows)**: closing the window hides it to the tray when "Close to tray" is on (same option as the original About panel, stored as `close_to_tray`); the tray icon offers Show Window, Start/Stop Client, Start/Stop Server, Flush DNS, Clean Hosts and Quit. On Linux/macOS "close to tray" falls back to minimizing the window since GPUI has no tray API there.
+- **Open hosts**: the Client panel has an "Open hosts" button that opens the system hosts file with the default editor.
 - **UI parity with the original repo**: same logo and app icons (`icon.ico` embedded in the Windows exe, `icon.icns` in the macOS `.app` bundle, X11 window icon on Linux), bundled 仓耳渔阳体 font, original palette (`#009966` primary, `#191b2c/#1f2437/#34364a` dark, `#f5f7fa/#ffffff/#e2e8f0` light), 36px custom title bar (logo, app title + version, language switch, system/light/dark switch, GitHub Star badge, caption buttons), segmented tabs, card form, soft/danger buttons and monospace log viewer.
 - **CLI mode**: `--mode client|server --interval --port --url --template --lang` (omit `--mode` to launch the GUI)
 - **Config**: `~/.fetch-github-hosts/config.yml`

@@ -30,7 +30,9 @@
     "fetchStop": "Stopped fetching hosts",
     "remoteUrlLog": "Remote hosts URL: {url}",
     "fetchGetError": "Failed to obtain the latest hosts",
-    "fetchReadError": "Failed to read the latest hosts"
+    "fetchReadError": "Failed to read the latest hosts",
+    "openHosts": "Open hosts",
+    "openHostsFail": "Failed to open hosts"
   },
   "server": {
     "interval": "Fetch interval (minutes)",
@@ -90,6 +92,16 @@
     "maximize": "Maximize",
     "restore": "Restore",
     "close": "Close"
+  },
+  "tray": {
+    "show": "Show Window",
+    "startClient": "Start Client",
+    "stopClient": "Stop Client",
+    "startServer": "Start Server",
+    "stopServer": "Stop Server",
+    "flushDns": "Flush DNS",
+    "cleanHosts": "Clean Hosts",
+    "quit": "Quit"
   },
   "colorMode": {
     "title": "Color mode",

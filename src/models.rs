@@ -6,6 +6,8 @@ pub struct AppConfig {
     pub lang: String,
     #[serde(default = "default_color_mode")]
     pub color_mode: String,
+    #[serde(default = "default_close_to_tray")]
+    pub close_to_tray: bool,
     #[serde(default)]
     pub client: ClientConfig,
     #[serde(default)]
@@ -41,6 +43,7 @@ impl Default for AppConfig {
         Self {
             lang: default_lang(),
             color_mode: default_color_mode(),
+            close_to_tray: default_close_to_tray(),
             client: ClientConfig::default(),
             server: ServerConfig::default(),
         }
@@ -75,6 +78,10 @@ fn default_lang() -> String {
 
 fn default_color_mode() -> String {
     "system".to_string()
+}
+
+fn default_close_to_tray() -> bool {
+    true
 }
 
 fn default_interval() -> u32 {
